@@ -1108,8 +1108,8 @@ CF_PRIVATE void _CFIterateDirectory(CFStringRef directoryPath, Boolean appendSla
             if (dent->d_type == DT_UNKNOWN) {
                 // on some old file systems readdir may always fill d_type as DT_UNKNOWN (0), double check with stat
                 struct stat statBuf;
-                char pathToStat[sizeof(dent->d_name)];
-                strncpy(pathToStat, directoryPathBuf, sizeof(pathToStat));
+                char pathToStat[CFMaxPathSize + 1 + sizeof(dent->d_name)]; // directory path, "/", and the entry name
+                cf_strlcpy(pathToStat, directoryPathBuf, sizeof(pathToStat));
                 cf_strlcat(pathToStat, "/", sizeof(pathToStat));
                 cf_strlcat(pathToStat, dent->d_name, sizeof(pathToStat));
                 if (stat(pathToStat, &statBuf) == 0) {
@@ -1162,19 +1162,15 @@ CF_PRIVATE void _CFIterateDirectory(CFStringRef directoryPath, Boolean appendSla
                     CFStringRef onePrefix = CFArrayGetValueAtIndex(stuffToPrefix, i);
                     // Note: CFStringGetBytes does not null-terminate - we will do that below
                     CFIndex usedBufLen = 0;
-                    startAt += CFStringGetBytes(onePrefix, CFRangeMake(0, CFStringGetLength(onePrefix)), CFStringFileSystemEncoding(), 0, false, (UInt8 *)fullPathToFile + startAt, sizeof(fullPathToFile) - startAt, &usedBufLen);
-                    if (startAt > 0) { // Add a / if the string did not have one
-                        // In some cases, startAt and usedBufLen differ (e.g. the num of bytes returned is less than the number written to the buffer).
-                        if (startAt < usedBufLen) {
-                            if (fullPathToFile[usedBufLen - 1] != (char)_CFGetSlash()) {
-                                fullPathToFile[usedBufLen] = (char)_CFGetSlash();
-                                startAt += (usedBufLen - startAt) + 1;
-                            }
-                        } else {
-                            if (fullPathToFile[startAt - 1] != (char)_CFGetSlash()) {
-                                fullPathToFile[startAt++] = (char)_CFGetSlash();
-                            }
-                        }
+                    // CFStringGetBytes returns the number of characters converted; usedBufLen is the number of bytes written, which is what startAt tracks.
+                    // Leave room for the slash below and the terminating NUL.
+                    CFIndex remaining = (CFIndex)sizeof(fullPathToFile) - startAt - 2;
+                    if (remaining < 0) remaining = 0;
+                    CFStringGetBytes(onePrefix, CFRangeMake(0, CFStringGetLength(onePrefix)), CFStringFileSystemEncoding(), 0, false, (UInt8 *)fullPathToFile + startAt, remaining, &usedBufLen);
+                    startAt += usedBufLen;
+                    // Add a / if the string did not have one
+                    if (startAt > 0 && fullPathToFile[startAt - 1] != (char)_CFGetSlash()) {
+                        fullPathToFile[startAt++] = (char)_CFGetSlash();
                     }
                 }
                 fullPathToFile[startAt] = 0;
@@ -1195,8 +1191,8 @@ CF_PRIVATE void _CFIterateDirectory(CFStringRef directoryPath, Boolean appendSla
                     // We need to do an additional stat on this to see if it's really a directory or not.
                     // This path should be uncommon.
                     struct stat statBuf;
-                    char pathToStat[sizeof(dent->d_name)];
-                    strncpy(pathToStat, directoryPathBuf, sizeof(pathToStat));
+                    char pathToStat[CFMaxPathSize + 1 + sizeof(dent->d_name)]; // directory path, "/", and the entry name
+                    cf_strlcpy(pathToStat, directoryPathBuf, sizeof(pathToStat));
                     cf_strlcat(pathToStat, "/", sizeof(pathToStat));
                     cf_strlcat(pathToStat, dent->d_name, sizeof(pathToStat));
                     if (stat(pathToStat, &statBuf) == 0) {

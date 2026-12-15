@@ -566,7 +566,8 @@ static Boolean __CFParseTimeZoneData(CFAllocatorRef allocator, CFDataRef data, C
 	    break;
 	}
 	abbridx = (uint8_t)*(ttisp + 6 * type + 5);
-	if (charcnt < abbridx) {
+	// abbridx must point inside the charcnt abbreviation bytes, and the abbreviation must be NUL-terminated within them
+	if (charcnt <= abbridx || NULL == memchr(charp + abbridx, 0, charcnt - abbridx)) {
 	    result = false;
 	    break;
 	}
